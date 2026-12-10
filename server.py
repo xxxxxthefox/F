@@ -1,21 +1,13 @@
 import os
-import socket
+import sys
+import time
+import threading
 import http.server
 import socketserver
 
 BASE_DIR = "/storage/emulated/0/Download/ps4_thefox"
 PORT = 8080
 
-def get_local_ip():
-    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    try:
-        s.connect(("10.255.255.255", 1))
-        ip = s.getsockname()[0]
-    except Exception:
-        ip = "127.0.0.1"
-    finally:
-        s.close()
-    return ip
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
@@ -25,19 +17,35 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
         super().end_headers()
 
+    def log_message(self, format, *args):
+        pass
+
+
+def live_status():
+    ticks = 0
+    while True:
+        ticks += 1
+        sys.stdout.write(f"\r[*] Server running offline | Uptime: {ticks}s   ")
+        sys.stdout.flush()
+        time.sleep(1)
+
+
 if not os.path.isdir(BASE_DIR):
     print(f"[!] Folder not found: {BASE_DIR}")
-    exit(1)
+    sys.exit(1)
 
-local_ip = get_local_ip()
 print("==========================================")
 print(" PS4 Offline Server - by xxxxxthefox")
 print(" Base Exploit & Web Origin: raw13g")
 print("==========================================")
 print(f"[*] Serving: {BASE_DIR}")
-print(f"[*] Open on PS4 Browser: http://{local_ip}:{PORT}/")
 print("==========================================")
+
+threading.Thread(target=live_status, daemon=True).start()
 
 with socketserver.TCPServer(("0.0.0.0", PORT), QuietHandler) as httpd:
     httpd.allow_reuse_address = True
-    httpd.serve_forever()
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        print("\n[*] Server stopped.")
